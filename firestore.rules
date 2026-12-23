@@ -1,0 +1,273 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: deny all access by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ------------------------------------------------------------------
+    // Shared primitives
+    // ------------------------------------------------------------------
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isOwner(ownerId) {
+      return isSignedIn() && ownerId == request.auth.uid;
+    }
+
+    function isBoundedString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isBoundedStringList(arr, maxSize) {
+      return arr is list && arr.size() <= maxSize && (arr.size() == 0 || arr[0] is string);
+    }
+
+    function isValidScore(val) {
+      return val is number && val >= 0 && val <= 100;
+    }
+
+    // ------------------------------------------------------------------
+    // Entity validation blueprints (no existing()/diff() calls inside)
+    // ------------------------------------------------------------------
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'email', 'photoURL', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'email', 'photoURL', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.uid == request.auth.uid
+        && isBoundedString(data.displayName, 1, 120)
+        && isBoundedString(data.email, 3, 160)
+        && isBoundedString(data.photoURL, 0, 500)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidRubricWeights(w) {
+      return w is map
+        && w.keys().hasAll(['skills', 'experience', 'education', 'domain'])
+        && w.keys().hasOnly(['skills', 'experience', 'education', 'domain'])
+        && isValidScore(w.skills)
+        && isValidScore(w.experience)
+        && isValidScore(w.education)
+        && isValidScore(w.domain)
+        && (w.skills + w.experience + w.education + w.domain) == 100;
+    }
+
+    function isValidJob(data) {
+      return data.keys().hasAll([
+          'ownerId', 'title', 'department', 'location', 'experienceYears',
+          'description', 'requiredSkills', 'preferredSkills', 'rubricWeights',
+          'status', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'title', 'department', 'location', 'experienceYears',
+          'description', 'requiredSkills', 'preferredSkills', 'rubricWeights',
+          'status', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isBoundedString(data.title, 2, 160)
+        && isBoundedString(data.department, 0, 120)
+        && isBoundedString(data.location, 0, 120)
+        && data.experienceYears is number && data.experienceYears >= 0 && data.experienceYears <= 30
+        && isBoundedString(data.description, 20, 10000)
+        && isBoundedStringList(data.requiredSkills, 30)
+        && isBoundedStringList(data.preferredSkills, 30)
+        && isValidRubricWeights(data.rubricWeights)
+        && data.status in ['active', 'paused', 'archived']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCandidate(data) {
+      return data.keys().hasAll([
+          'ownerId', 'jobId', 'fullName', 'email', 'phone', 'location',
+          'summary', 'skills', 'experience', 'education', 'certifications',
+          'totalYearsExperience', 'sourceFileName', 'parserEngine',
+          'rawTextExcerpt', 'extractionConfidence', 'humanDecision',
+          'recruiterNotes', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'jobId', 'fullName', 'email', 'phone', 'location',
+          'summary', 'skills', 'experience', 'education', 'certifications',
+          'totalYearsExperience', 'sourceFileName', 'parserEngine',
+          'rawTextExcerpt', 'extractionConfidence', 'humanDecision',
+          'recruiterNotes', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isValidId(data.jobId)
+        && isBoundedString(data.fullName, 1, 120)
+        && isBoundedString(data.email, 0, 160)
+        && isBoundedString(data.phone, 0, 50)
+        && isBoundedString(data.location, 0, 120)
+        && isBoundedString(data.summary, 0, 1500)
+        && isBoundedStringList(data.skills, 35)
+        && data.experience is list && data.experience.size() <= 10 && (data.experience.size() == 0 || data.experience[0] is map)
+        && data.education is list && data.education.size() <= 8 && (data.education.size() == 0 || data.education[0] is map)
+        && isBoundedStringList(data.certifications, 15)
+        && data.totalYearsExperience is number && data.totalYearsExperience >= 0 && data.totalYearsExperience <= 60
+        && isBoundedString(data.sourceFileName, 0, 180)
+        && isBoundedString(data.parserEngine, 0, 120)
+        && isBoundedString(data.rawTextExcerpt, 0, 6000)
+        && isValidScore(data.extractionConfidence)
+        && data.humanDecision in ['pending', 'shortlisted', 'hold', 'rejected']
+        && isBoundedString(data.recruiterNotes, 0, 2000)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidDimensionScores(ds) {
+      return ds is map
+        && ds.keys().hasAll(['skills', 'experience', 'education', 'domain'])
+        && ds.keys().hasOnly(['skills', 'experience', 'education', 'domain'])
+        && isValidScore(ds.skills)
+        && isValidScore(ds.experience)
+        && isValidScore(ds.education)
+        && isValidScore(ds.domain);
+    }
+
+    function isValidScreening(data) {
+      return data.keys().hasAll([
+          'ownerId', 'jobId', 'candidateId', 'overallScore', 'recommendation',
+          'dimensionScores', 'matchedSkills', 'transferableSkills',
+          'missingSkills', 'strengths', 'gaps', 'rationale', 'biasAuditNotes',
+          'interviewQuestions', 'agentTrace', 'modelUsed', 'blindMode', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'jobId', 'candidateId', 'overallScore', 'recommendation',
+          'dimensionScores', 'matchedSkills', 'transferableSkills',
+          'missingSkills', 'strengths', 'gaps', 'rationale', 'biasAuditNotes',
+          'interviewQuestions', 'agentTrace', 'modelUsed', 'blindMode', 'createdAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isValidId(data.jobId)
+        && isValidId(data.candidateId)
+        && isValidScore(data.overallScore)
+        && data.recommendation in ['Strong Match', 'Potential Match', 'Needs Review', 'Not Recommended']
+        && isValidDimensionScores(data.dimensionScores)
+        && isBoundedStringList(data.matchedSkills, 25)
+        && isBoundedStringList(data.transferableSkills, 20)
+        && isBoundedStringList(data.missingSkills, 20)
+        && isBoundedStringList(data.strengths, 6)
+        && isBoundedStringList(data.gaps, 6)
+        && isBoundedString(data.rationale, 1, 1800)
+        && isBoundedString(data.biasAuditNotes, 0, 1200)
+        && isBoundedStringList(data.interviewQuestions, 6)
+        && data.agentTrace is list && data.agentTrace.size() <= 10 && (data.agentTrace.size() == 0 || data.agentTrace[0] is map)
+        && isBoundedString(data.modelUsed, 1, 80)
+        && data.blindMode is bool
+        && data.createdAt is timestamp;
+    }
+
+    // ------------------------------------------------------------------
+    // Collections
+    // ------------------------------------------------------------------
+
+    // Private recruiter profiles (PII isolated to owner only)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && userId == request.auth.uid
+        && isValidUserProfile(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && userId == request.auth.uid
+        && isValidUserProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'photoURL', 'updatedAt']);
+      allow delete: if isVerifiedUser() && isValidId(userId) && userId == request.auth.uid;
+    }
+
+    // Job descriptions & rubrics
+    match /jobs/{jobId} {
+      allow get: if isValidId(jobId) && isOwner(existing().ownerId);
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+      allow create: if isVerifiedUser()
+        && isValidId(jobId)
+        && isValidJob(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(jobId)
+        && isOwner(existing().ownerId)
+        && existing().status != 'archived'
+        && isValidJob(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'department', 'location', 'experienceYears', 'description',
+          'requiredSkills', 'preferredSkills', 'rubricWeights', 'status', 'updatedAt'
+        ]);
+      allow delete: if isVerifiedUser() && isValidId(jobId) && isOwner(existing().ownerId);
+    }
+
+    // Parsed candidate profiles (verified parent job ownership on create)
+    match /candidates/{candidateId} {
+      allow get: if isValidId(candidateId) && isOwner(existing().ownerId);
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+      allow create: if isVerifiedUser()
+        && isValidId(candidateId)
+        && isValidCandidate(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/jobs/$(incoming().jobId))
+        && get(/databases/$(database)/documents/jobs/$(incoming().jobId)).data.ownerId == request.auth.uid;
+      allow update: if isVerifiedUser()
+        && isValidId(candidateId)
+        && isOwner(existing().ownerId)
+        && isValidCandidate(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().jobId == existing().jobId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'humanDecision', 'recruiterNotes', 'updatedAt'
+        ]);
+      allow delete: if isVerifiedUser() && isValidId(candidateId) && isOwner(existing().ownerId);
+    }
+
+    // Immutable AI screening reports (verified parent job & candidate ownership)
+    match /screenings/{screeningId} {
+      allow get: if isValidId(screeningId) && isOwner(existing().ownerId);
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+      allow create: if isVerifiedUser()
+        && isValidId(screeningId)
+        && isValidScreening(incoming())
+        && incoming().createdAt == request.time
+        && exists(/databases/$(database)/documents/jobs/$(incoming().jobId))
+        && get(/databases/$(database)/documents/jobs/$(incoming().jobId)).data.ownerId == request.auth.uid
+        && exists(/databases/$(database)/documents/candidates/$(incoming().candidateId))
+        && get(/databases/$(database)/documents/candidates/$(incoming().candidateId)).data.ownerId == request.auth.uid;
+      allow update: if false;
+      allow delete: if isVerifiedUser() && isValidId(screeningId) && isOwner(existing().ownerId);
+    }
+  }
+}

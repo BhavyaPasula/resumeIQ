@@ -1,0 +1,166 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private recruiter account profile isolated to the owning user.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "maxLength": 120 },
+        "email": { "type": "string", "format": "email", "maxLength": 160 },
+        "photoURL": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "email", "photoURL", "createdAt", "updatedAt"]
+    },
+    "JobDescription": {
+      "title": "JobDescription",
+      "description": "Job posting with structured skill criteria and rubric weights.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "department": { "type": "string", "maxLength": 120 },
+        "location": { "type": "string", "maxLength": 120 },
+        "experienceYears": { "type": "number" },
+        "description": { "type": "string", "minLength": 20, "maxLength": 10000 },
+        "requiredSkills": { "type": "array" },
+        "preferredSkills": { "type": "array" },
+        "rubricWeights": { "type": "object" },
+        "status": { "type": "string", "enum": ["active", "paused", "archived"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "title",
+        "department",
+        "location",
+        "experienceYears",
+        "description",
+        "requiredSkills",
+        "preferredSkills",
+        "rubricWeights",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CandidateProfile": {
+      "title": "CandidateProfile",
+      "description": "Structured candidate profile extracted from a PDF/DOCX/TXT resume.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "jobId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "fullName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "email": { "type": "string", "maxLength": 160 },
+        "phone": { "type": "string", "maxLength": 50 },
+        "location": { "type": "string", "maxLength": 120 },
+        "summary": { "type": "string", "maxLength": 1500 },
+        "skills": { "type": "array" },
+        "experience": { "type": "array" },
+        "education": { "type": "array" },
+        "certifications": { "type": "array" },
+        "totalYearsExperience": { "type": "number" },
+        "sourceFileName": { "type": "string", "maxLength": 180 },
+        "parserEngine": { "type": "string", "maxLength": 120 },
+        "rawTextExcerpt": { "type": "string", "maxLength": 6000 },
+        "extractionConfidence": { "type": "number" },
+        "humanDecision": { "type": "string", "enum": ["pending", "shortlisted", "hold", "rejected"] },
+        "recruiterNotes": { "type": "string", "maxLength": 2000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "jobId",
+        "fullName",
+        "email",
+        "phone",
+        "location",
+        "summary",
+        "skills",
+        "experience",
+        "education",
+        "certifications",
+        "totalYearsExperience",
+        "sourceFileName",
+        "parserEngine",
+        "rawTextExcerpt",
+        "extractionConfidence",
+        "humanDecision",
+        "recruiterNotes",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ScreeningResult": {
+      "title": "ScreeningResult",
+      "description": "Immutable AI screening evaluation and execution trace linked to a job and candidate.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "jobId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "candidateId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "overallScore": { "type": "number" },
+        "recommendation": {
+          "type": "string",
+          "enum": ["Strong Match", "Potential Match", "Needs Review", "Not Recommended"]
+        },
+        "dimensionScores": { "type": "object" },
+        "matchedSkills": { "type": "array" },
+        "transferableSkills": { "type": "array" },
+        "missingSkills": { "type": "array" },
+        "strengths": { "type": "array" },
+        "gaps": { "type": "array" },
+        "rationale": { "type": "string", "maxLength": 1800 },
+        "biasAuditNotes": { "type": "string", "maxLength": 1200 },
+        "interviewQuestions": { "type": "array" },
+        "agentTrace": { "type": "array" },
+        "modelUsed": { "type": "string", "maxLength": 80 },
+        "blindMode": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "jobId",
+        "candidateId",
+        "overallScore",
+        "recommendation",
+        "dimensionScores",
+        "matchedSkills",
+        "transferableSkills",
+        "missingSkills",
+        "strengths",
+        "gaps",
+        "rationale",
+        "biasAuditNotes",
+        "interviewQuestions",
+        "agentTrace",
+        "modelUsed",
+        "blindMode",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private recruiter profile keyed by Firebase Auth UID."
+    },
+    "/jobs/{jobId}": {
+      "schema": { "$ref": "#/entities/JobDescription" },
+      "description": "Job descriptions and screening rubrics owned by individual recruiters."
+    },
+    "/candidates/{candidateId}": {
+      "schema": { "$ref": "#/entities/CandidateProfile" },
+      "description": "Parsed candidate resume profiles linked to an owning recruiter and job."
+    },
+    "/screenings/{screeningId}": {
+      "schema": { "$ref": "#/entities/ScreeningResult" },
+      "description": "Immutable AI-generated screening reports linked to an owning recruiter, job, and candidate."
+    }
+  }
+}
