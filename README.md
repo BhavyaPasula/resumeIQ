@@ -1,6 +1,6 @@
 # HireWise AI — Intelligent Candidate Screening & Recruitment Automation System
 
-**Live Frontend URL:** https://ais-pre-fa2bpqzwi67mrcchzsasgd-1037896383565.asia-northeast1.run.app
+**Live Frontend URL:** https://hirewise-ai-7787.ai.studio/
 
 HireWise AI is a full-stack candidate screening and recruitment management web application that automates initial resume triage using structured document parsing, a five-stage Google Gemini screening agent workflow, explainable weighted scoring, blind-mode bias auditing, and human-reviewed candidate comparison.
 
